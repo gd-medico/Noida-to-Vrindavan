@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vrindavan focus drive</title><meta name="claude:search" content="An animated road-trip focus timer from Noida to Vrindavan. The drive lasts three hours with a lunch stop, and offers focus music or your own audio file.">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#14233f;color:#fff6df;font:15px/1.35 Georgia,serif}
+body{display:flex;flex-direction:column;max-width:520px;margin:auto}
+#top{display:flex;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:#0d5c63}
+#view{flex:1;min-height:0;position:relative}canvas{width:100%;height:100%;display:block}
+#panel{background:#10283a;border-top:3px solid #e8b33c;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px)}
+.r{display:flex;gap:8px;margin-top:8px}button{flex:1;font:inherit;color:inherit;background:#17425a;border:1px solid #3d7d8c;border-radius:22px;padding:10px 6px}
+button[aria-pressed=true],#go{background:#e8b33c;color:#10283a;border-color:#e8b33c;font-weight:bold}
+#time{font-size:44px;font-variant-numeric:tabular-nums}
+#end{position:absolute;inset:0;display:none;place-content:center;text-align:center;padding:20px;background:#0d2233cc;font-size:24px}
+</style></head><body>
+<div id="top"><b id="place">Golf Course, Noida</b><span id="km"></span></div>
+<div id="view"><canvas id="c" aria-label="Animated view from the car"></canvas><div id="end">Radhe Radhe 🙏<br>You’ve reached Shri Banke Bihari Ji<br><small>Take a short break, then reset for the next trip.</small></div></div>
+<div id="panel"><div style="display:flex;justify-content:space-between;align-items:center"><span id="time">3:00:00</span><span id="note">One trip, one focus session</span></div>
+<div class="r"><button id="go">Drive</button><button id="reset">Reset</button></div>
+<div class="r" id="snd"><button data-s="off" aria-pressed="true">Silent</button><button data-s="focus">Focus music</button><button data-s="kirtan">Kirtan</button></div></div>
+<input id="file" type="file" accept="audio/*,.mp3" hidden><button id="choose" style="display:none;width:100%;margin-top:8px">Choose kirtan file</button><audio id="kirtan" controls loop playsinline preload="auto" style="display:none;width:100%;margin-top:8px"></audio>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');
+let W,H,total=10800,left=10800,run=false,end=0,t=0,road=0,last=0;
+const stops=[[0,'Golf Course, Noida','city'],[.15,'Pari Chowk, Greater Noida','city'],[.22,'Yamuna Expressway','field'],[.42,'Jewar toll plaza','toll'],[.48,'Green fields near Tappal','field'],[.8,'Raya cut, towards Vrindavan','field'],[.88,'Vrindavan, Prem Mandir road','braj'],[.96,'Banke Bihari Mandir','temple']];
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);
+const R=(a,b,w,h,f)=>{x.fillStyle=f;x.fillRect(a,b,w,h)};
+const E=(a,b,rx,ry,f,r=0)=>{x.fillStyle=f;x.beginPath();x.ellipse(a,b,Math.max(rx,0),Math.max(ry,0),r,0,7);x.fill()};
+const P=(f,...p)=>{x.fillStyle=f;x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.fill()};
+const L=(s,w,a,b,cx,cy,d,e)=>{x.strokeStyle=s;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(cx,cy,d,e);x.stroke()};
+function feather(a,b,s,r){x.save();x.translate(a,b);x.rotate(r);x.scale(s,s);L('#d9c27a',2,0,60,6,30,0,-25);
+for(let i=-30;i<30;i+=5){L('#3f8f5f',1.5,1,i+8,-18,i,-24,i-16);L('#3f8f5f',1.5,1,i+8,20,i,26,i-16)}
+E(0,-22,17,23,'#58a55c');E(0,-21,12,17,'#d9a62e');E(0,-19,9,12,'#13a0a8');E(0,-16,5,7,'#1f2a78');x.restore()}
+function temple(a,b,s){x.save();x.translate(a,b);x.scale(s,s);
+for(const[dx,h]of[[-55,70],[55,70],[0,105]]){R(dx-24,-h+35,48,h-35,'#c9745a');x.fillStyle='#f0c9a0';x.beginPath();x.moveTo(dx-28,-h+35);x.quadraticCurveTo(dx-22,-h+5,dx,-h-12);x.quadraticCurveTo(dx+22,-h+5,dx+28,-h+35);x.fill();R(dx-1,-h-28,2,17,'#ffd76a');P('#f4802a',[dx,-h-28],[dx+17+Math.sin(t*5)*3,-h-23],[dx,-h-18])}
+R(-90,-30,180,30,'#e2a077');for(let i=-72;i<=72;i+=36){R(i-9,-18,18,18,'#5a2338');E(i,-18,9,10,'#5a2338');E(i,-9,3,3,'#ffd76a')}x.restore()}
+function tree(a,b,s){R(a-2*s,b-16*s,4*s,16*s,'#6b4a2b');[[0,-28,14],[-10,-20,11],[10,-20,11]].forEach(q=>E(a+q[0]*s,b+q[1]*s,q[2]*s,q[2]*s,q[0]?'#2f7d46':'#3f9a55'))}
+function draw(){const e=total-left,lunch=e>=4500&&e<6000,p=(e-Math.min(Math.max(e-4500,0),1500))/(total-1500),st=[...stops].reverse().find(s=>p>=s[0])||stops[0],k=st[2],h=H*.42,m=W/2;
+let g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,p<.5?'#3a4f8f':'#2f86b5');g.addColorStop(1,p<.5?'#ffb28a':'#ffe2a3');R(0,0,W,h,g);
+E(W*.76,h-20-p*h*.55,22,22,'#ffe9a8');
+for(let i=0;i<4;i++){let a=(i*150+t*6)%(W+100)-50;E(a,40+i%3*25,32,9,'#fff5');E(a+18,35+i%3*25,18,11,'#fff5')}
+for(let i=0;i<6;i++){let a=(i*83+t*22)%(W+40)-20,b=h*.35+Math.sin(i*2)*20,f=Math.sin(t*8+i)*3;L('#243050',1.5,a-6,b-f,a-2,b-3,a,b);L('#243050',1.5,a,b,a+2,b-3,a+6,b-f)}
+if(k=='city')for(let i=0;i<12;i++){let w=W/12,v=30+(i*47)%70;R(i*w,h-v,w-3,v,'#4b4a78');for(let y=h-v+6;y<h-6;y+=12)R(i*w+6,y,5,5,'#ffd98a')}
+else for(let i=0;i<14;i++)E(i*W/13,h,34,14+(i*13)%16,'#2c6b4c');
+if(k=='braj')temple(W*.28,h,.5);if(k=='temple')temple(m,h+6,Math.min(1.25,W/300));
+R(0,h,W,H-h,k=='city'?'#4f7a4a':'#5c9a45');
+for(let i=0;i<14;i++){let z=(i/14+road*.3)%1;E(z*97%1*W,h+z*z*(H-h),2+z*4,1+z*2,i%3?'#8cc152':'#f7c548')}
+P('#3a3f4b',[m-8,h],[m+8,h],[m+W*.48,H],[m-W*.48,H]);
+for(let i=0;i<8;i++){let z=(i/8+road)%1,y=h+z*z*(H-h);R(m-1-z*3,y,2+z*6,3+z*22,'#ffe7a0')}
+for(let i=0;i<7;i++){let z=(i/7+road*.5)%1,y=h+z*z*(H-h),d=18+z*z*W*.66;tree(m-d,y,.3+z*z*2);tree(m+d,y,.3+z*z*2)}
+if(k=='toll'){R(m-90,h-5,8,55,'#eee');R(m+82,h-5,8,55,'#eee');R(m-100,h-24,200,22,'#c0392b');x.fillStyle='#fff';x.font='bold 13px Georgia';x.textAlign='center';x.fillText('JEWAR TOLL',m,h-9)}
+if(lunch){const y=h+(H-h)*.3;R(m-95,y-55,190,75,'#f3d9a4');P('#b5452f',[m-110,y-52],[m,y-105],[m+110,y-52]);R(m-70,y-50,140,20,'#0d5c63');x.fillStyle='#fff';x.font='bold 13px Georgia';x.textAlign='center';x.fillText('Braj Dhaba · lunch',m,y-35);for(const d of[-48,48]){R(m+d-28,y+14,56,6,'#8a5a24');E(m+d,y+10,17,6,'#cfd6da');E(m+d-6,y+9,5,3,'#e8b33c');E(m+d+6,y+9,5,3,'#6a9c3a')}x.textAlign='start'}
+for(let i=0;i<14;i++){let a=(i*71+Math.sin(t+i)*30+W)%W,b=(i*53+t*25)%H;E(a,b,4,2,i%2?'#ff9f43':'#ff6f91',t+i)}
+// car: pillars, mirror charm, dashboard
+P('#10283a',[0,0],[18,0],[4,H],[0,H]);P('#10283a',[W,0],[W-18,0],[W-4,H],[W,H]);
+let s=Math.sin(t*2)*.18;R(m-42,0,84,22,'#10283a');L('#e8b33c',2,m,20,m,40,m+s*50,56);feather(m+s*60,88,.6,-s);
+const D=H-58;x.fillStyle='#4a2538';x.beginPath();x.moveTo(0,D);x.quadraticCurveTo(m,D-28,W,D);x.lineTo(W,H);x.lineTo(0,H);x.fill();L('#e8b33c',3,0,D,m,D-28,W,D);
+for(let i=0;i<=W;i+=17){E(i,D+10+Math.sin(i/45)*5,6,6,i%34?'#f7931e':'#ffd23f')}
+// little Gopal with flute
+x.save();x.translate(W*.73,D-8);x.rotate(Math.sin(t*2.4)*.05);
+E(0,18,30,8,'#e8b33c');P('#ffcc33',[-22,16],[0,-22],[22,16]);E(0,-30,19,19,'#5b86d6');E(0,-44,18,9,'#1b1c3a');R(-16,-50,32,6,'#e8b33c');feather(3,-66,.42,.25);
+L('#1b1c3a',2,-11,-31,-7,-35,-3,-31);L('#1b1c3a',2,4,-31,8,-35,12,-31);L('#8c2f4b',2,-3,-22,1,-19,5,-22);E(0,-39,1.5,4,'#ffd23f');
+L('#8a5a24',6,-6,-18,10,-15,36,-20);E(9,-16,5,5,'#5b86d6');E(22,-18,5,5,'#5b86d6');x.restore();
+for(let i=0;i<3;i++){let q=(t*.35+i/3)%1;x.globalAlpha=1-q;x.fillStyle='#fff';x.font='20px serif';x.fillText('♪',W*.73+42+q*24,D-32-q*70)}x.globalAlpha=1;
+feather(W*.12,D-20,.8,-.9);L('#c98d3e',9,W*.08,D+32,W*.25,D+24,W*.45,D+30);for(let i=0;i<5;i++)E(W*.22+i*13,D+28,2,2,'#3b2410');
+const q=Math.ceil(6000-e);$('place').textContent=lunch?'Lunch stop, focus '+(q/60|0)+':'+String(q%60).padStart(2,'0'):st[1];$('km').textContent=left?'about '+Math.ceil((1-p)*150)+' km left':'Arrived'}
+function loop(n){const d=Math.min((n-last)/1000||0,.1);last=n;
+if(run){left=Math.max(0,(end-Date.now())/1000);if(!left){run=false;$('go').textContent='Drive';$('end').style.display='grid';bell()}}
+if(run&&!(total-left>=4500&&total-left<6000)){road=(road+d*.45)%10;}t+=d;const s=Math.ceil(left);$('time').textContent=(s/3600|0)+':'+String(s/60%60|0).padStart(2,0)+':'+String(s%60).padStart(2,0);draw();requestAnimationFrame(loop)}
+let ac,master,timer,mode='off';
+function tone(f,d,v,type='sine'){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+d*.3);g.gain.linearRampToValueAtTime(0,n+d);o.connect(g).connect(master);o.start();o.stop(n+d)}
+function ctx(){if(!ac){ac=new(window.AudioContext||webkitAudioContext)();master=ac.createGain();master.connect(ac.destination)}ac.resume()}
+function bell(){ctx();[528,792,1056].forEach(f=>tone(f,3,.12))}
+function sound(m){mode=m;ctx();clearInterval(timer);const k=$('kirtan');k.pause();master.gain.value=1;const on=m=='kirtan';k.style.display=on&&k.src?'block':'none';$('choose').style.display=on?'block':'none';if(on&&!k.src)$('file').click();
+if(m=='kirtan'&&k.src)k.play().catch(()=>$('note').textContent='Tap Kirtan again');
+if(m=='focus'){let n=0;const play=()=>{tone(130.8,5,.07,'triangle');tone(196,5,.04);tone([523,587,659,784,880][Math.random()*5|0],2.8,.05)};play();timer=setInterval(play,3000)}}
+$('choose').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const k=$('kirtan');k.src=URL.createObjectURL(f);k.style.display='block';$('choose').textContent='Change kirtan file';k.onerror=()=>$('note').textContent='Could not play that file';k.play().catch(()=>$('note').textContent='Press play below')};
+function pick(id,btn){[...$(id).children].forEach(b=>b.setAttribute('aria-pressed',b==btn))}
+function reset(){run=false;left=total;$('go').textContent='Drive';$('end').style.display='none'}
+$('go').onclick=()=>{ctx();if(!left)reset();run=!run;if(run)end=Date.now()+left*1000;$('go').textContent=run?'Pause':'Drive'};
+$('reset').onclick=reset;
+$('snd').onclick=e=>{const s=e.target.dataset.s;if(s){sound(s);pick('snd',e.target)}};
+size();requestAnimationFrame(loop);
+</script></body></html>
